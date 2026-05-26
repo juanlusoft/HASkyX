@@ -1,0 +1,32 @@
+# =============================================================================#
+# SkyX (Sky100) Weather Station — REST Sensor
+# =============================================================================#
+# Place this snippet under `sensor:` in your Home Assistant configuration.yaml,
+# or preferably include it via `sensor: !include sensor_skyx.yaml` from your
+# main configuration file.
+#
+# IMPORTANT:
+#   - Replace YOUR_DEVICE_SN  with your actual SkyX device serial number
+#   - Replace YOUR_AUTH_TOKEN with the API token from skyxglobal.com
+#   - NEVER commit real credentials to version control; use secrets.yaml
+#     or Home Assistant's built-in Secrets system instead.
+# =============================================================================#
+
+- platform: rest
+  name: SkyX Data
+  resource_template: "https://api.skyxglobal.com/api/v1/pub/device/last/report/YOUR_DEVICE_SN"
+  method: GET
+  headers:
+    x-auth: YOUR_AUTH_TOKEN
+  json_attributes_path: "$.data"
+  json_attributes:
+    - t       # temperature (°C)
+    - h       # humidity (%)
+    - p       # pressure (hPa)
+    - wmax    # wind max (m/s)
+    - wmin    # wind min (m/s)
+    - wav     # wind average (m/s)
+    - wl      # wind level (Beaufort scale)
+    - state   # nested object containing bat (V) and rssi (dBm)
+  scan_interval: 300
+  value_template: "{{ value_json.data.ts }}"

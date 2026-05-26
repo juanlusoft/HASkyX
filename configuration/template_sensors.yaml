@@ -1,0 +1,69 @@
+# =============================================================================#
+# SkyX (Sky100) — Template Sensors
+# =============================================================================#
+# Place this snippet under `template:` in your Home Assistant configuration.yaml,
+# or include it via `template: !include template_sensors.yaml`.
+#
+# These sensors extract individual values from the attributes of the REST
+# sensor `sensor.skyx_fn_data` created in sensor_skyx.yaml.
+#
+# All placeholders (YOUR_DEVICE_SN, YOUR_AUTH_TOKEN) must match what you
+# configured in sensor_skyx.yaml.
+# =============================================================================#
+
+- sensor:
+    - name: "SkyX Temperature"
+      unique_id: skyx_temperature
+      device_class: temperature
+      unit_of_measurement: "°C"
+      state_class: measurement
+      state: "{{ state_attr('sensor.skyx_fn_data', 't') }}"
+
+    - name: "SkyX Humidity"
+      unique_id: skyx_humidity
+      device_class: humidity
+      unit_of_measurement: "%"
+      state_class: measurement
+      state: "{{ state_attr('sensor.skyx_fn_data', 'h') }}"
+
+    - name: "SkyX Pressure"
+      unique_id: skyx_pressure
+      device_class: pressure
+      unit_of_measurement: "hPa"
+      state_class: measurement
+      state: "{{ state_attr('sensor.skyx_fn_data', 'p') }}"
+
+    - name: "SkyX Wind Max"
+      unique_id: skyx_wind_max
+      device_class: wind_speed
+      unit_of_measurement: "m/s"
+      state_class: measurement
+      state: "{{ state_attr('sensor.skyx_fn_data', 'wmax') }}"
+
+    - name: "SkyX Wind Avg"
+      unique_id: skyx_wind_avg
+      device_class: wind_speed
+      unit_of_measurement: "m/s"
+      state_class: measurement
+      state: "{{ state_attr('sensor.skyx_fn_data', 'wav') }}"
+
+    - name: "SkyX Wind Level"
+      unique_id: skyx_wind_level
+      device_class: ""
+      unit_of_measurement: "Bft"
+      state_class: measurement
+      state: "{{ state_attr('sensor.skyx_fn_data', 'wl') }}"
+
+    - name: "SkyX Battery"
+      unique_id: skyx_battery
+      device_class: voltage
+      unit_of_measurement: "V"
+      state_class: measurement
+      state: "{{ state_attr('sensor.skyx_fn_data', 'state').bat }}"
+
+    - name: "SkyX RSSI"
+      unique_id: skyx_rssi
+      device_class: signal_strength
+      unit_of_measurement: "dBm"
+      state_class: measurement
+      state: "{{ state_attr('sensor.skyx_fn_data', 'state').rssi }}"

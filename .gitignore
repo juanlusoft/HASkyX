@@ -1,0 +1,8 @@
+# Secrets and credentials
+*.secret.yaml
+secrets.yaml
+.env
+
+# Python
+__pycache__/
+*.pyc

@@ -1,0 +1,174 @@
+# =============================================================================#
+# ESPHome — SkyX Weather Data on an 8×32 LED Matrix Display
+# =============================================================================#
+#
+# IMPORTANT DISCLAIMER — THIS IS A TEMPLATE
+# ------------------------------------------
+# This is a *reference example* to help you get started. You MUST adapt it to
+# your specific hardware:
+#   - Display type: The example uses a MAX7219 8×32 LED matrix. If you have a
+#     different display (e.g. HT16K33, P10 panel, SSD1306 OLED), adjust the
+#     display platform and lambda code accordingly.
+#   - Pin assignments: Change the cs/clock/miso/mosi pins to match your wiring.
+#   - Home Assistant connection: The example assumes you have set up an
+#     `input_text.skyx_display` entity in HA that receives the weather string.
+#
+# How it works
+# ------------
+# 1. A Home Assistant automation pushes formatted weather text to the
+#    `input_text.skyx_display` entity.
+# 2. An ESPHome `text_sensor` reads that entity via the Home Assistant API.
+# 3. A lambda on the MAX7219 display scrolls the text left-to-right across
+#    the 8×32 LED matrix.
+#
+# Prerequisites
+# -------------
+# - An ESP32 or ESP8266 board with a MAX7219 8×32 LED matrix connected.
+# - The Home Assistant API (native API) must be enabled to allow ESPHome to
+#   pull `input_text` values.
+# - The `input_text.skyx_display` entity must exist in HA (see example below).
+#
+# Home Assistant input_text helper (add to your HA configuration.yaml):
+#   input_text:
+#     skyx_display:
+#       name: "SkyX Display Text"
+#       initial: "SkyX — 22.6°C 46% 989hPa"
+#       max: 200
+#
+# Example automation to update the display every 5 minutes:
+#   alias: Update SkyX LED display
+#   trigger:
+#     platform: time_pattern
+#     minutes: "/5"
+#   action:
+#     - service: input_text.set_value
+#       data:
+#         value: >-
+#           SkyX  {{ states('sensor.skyx_temperature') }}°C
+#           {{ states('sensor.skyx_humidity') }}%
+#           {{ states('sensor.skyx_pressure') }}hPa
+#           W{{ states('sensor.skyx_wind_avg') }}m/s
+#       target:
+#         entity_id: input_text.skyx_display
+# =============================================================================#
+
+esphome:
+  name: skyx-led-matrix
+  platform: ESP32
+  board: esp32dev
+
+wifi:
+  ssid: "YOUR_WIFI_SSID"
+  password: "YOUR_WIFI_PASSWORD"
+
+  # Enable fallback hotspot (captive portal) in case wifi connection fails
+  ap:
+    ssid: "SkyX-LED-Matrix Fallback Hotspot"
+    password: "YOUR_FALLBACK_PASSWORD"
+
+captive_portal:
+
+# Enable logging
+logger:
+
+# Enable Home Assistant API
+api:
+  encryption:
+    key: "YOUR_ENCRYPTION_KEY"
+
+ota:
+  password: "YOUR_OTA_PASSWORD"
+
+# =============================================================================#
+# Text sensor — reads the input_text.skyx_display value from Home Assistant
+# =============================================================================#
+text_sensor:
+  - platform: homeassistant
+    id: skyx_display_text
+    entity_id: input_text.skyx_display
+    internal: true
+
+# =============================================================================#
+# MAX7219 8×32 LED Matrix Display
+# =============================================================================#
+spi:
+  clk_pin: GPIO18
+  mosi_pin: GPIO23
+  miso_pin: GPIO19   # not used by MAX7219, but SPI requires it
+
+display:
+  - platform: max7219
+    id: skyx_matrix
+    cs_pin: GPIO5
+    num_chips: 4           # 4 × MAX7219 = 32 columns
+    intensity: 8           # brightness 0–15
+    lambda: |-
+      // Retrieve the text to display from the text sensor
+      std::string text = id(skyx_display_text).state;
+      if (text.empty()) {
+        text = "SkyX — waiting...";
+      }
+
+      // ======================================================================
+      // Scrolling text routine
+      // ======================================================================
+      // This lambda continuously scrolls the text from right to left.
+      // The scroll position is advanced by one pixel every 150 ms (adjustable
+      // via the update_interval on the display component).
+      //
+      // A static variable `scroll_offset` tracks the pixel offset.
+      // When the entire string has scrolled past the left edge, it resets.
+      //
+      // NOTE: You may need to adjust the font, character spacing, and scroll
+      // speed to suit your display size and readability preferences.
+      // ======================================================================
+
+      static int scroll_offset = 0;
+      static int last_char_count = 0;
+
+      int char_count = text.length();
+      // Reset scroll when text changes
+      if (char_count != last_char_count) {
+        scroll_offset = 32;  // start fully off-screen right
+        last_char_count = char_count;
+      }
+
+      // Calculate the total width of the text in pixels
+      // Approx 6 pixels per character (5 wide + 1 spacing)
+      int text_width = char_count * 6;
+
+      // Clear the display
+      it.fill(COLOR_OFF);
+
+      // Print the text at the current scroll offset
+      it.print(scroll_offset, 0, id(skyx_font), COLOR_ON, text.c_str());
+
+      // Advance scroll by 1 pixel every frame
+      scroll_offset--;
+
+      // Reset when the entire text has scrolled past the left edge
+      if (scroll_offset < -text_width) {
+        scroll_offset = 32;
+      }
+
+      // Optional: add a short pause at start/end of scroll cycle
+      // if (scroll_offset == 32 || scroll_offset < -text_width) {
+      //   delay(500);
+      // }
+
+# =============================================================================#
+# Font — built-in 5×7 font is sufficient; no external font file needed
+# =============================================================================#
+font:
+  - file: "built-in"
+    id: skyx_font
+    size: 1
+
+# =============================================================================#
+# Update interval — controls how often the display lambda runs
+# =============================================================================#
+interval:
+  - interval: 150ms
+    then:
+      - display.page.show: skyx_matrix
+      - component.update: skyx_matrix
